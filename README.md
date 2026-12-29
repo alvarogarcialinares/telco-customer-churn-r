@@ -19,7 +19,9 @@ La mejora estimada equivale a la tasa de aceptación multiplicada por la diferen
 
 ## Datos y análisis
 
-El archivo académico original, `555173.csv`, contiene 7.043 filas y 21 columnas. Los registros individuales se mantienen fuera del repositorio. El análisis excluye los identificadores y descarta 11 filas incompletas.
+El archivo que recibí en Davante (`555173.csv`) coincide con [Telco Customer Churn de IBM Labs](https://github.com/IBM-Labs/telco-customer-churn-on-icp4d/blob/d5371f5d83a446ad5673cbcca3b814b926491f8a/data/Telco-Customer-Churn.csv). La comparación de ambos archivos confirmó que solo cambia el formato de los saltos de línea. Se conservan las 7.043 filas, las 21 columnas y el orden original, importante para reproducir la separación entre entrenamiento y prueba.
+
+[IBM describe esta muestra](https://community.ibm.com/community/user/blogs/steven-macko/2019/07/11/telco-customer-churn-1113) como un caso de una compañía ficticia de telecomunicaciones. El análisis excluye los identificadores y descarta 11 filas incompletas.
 
 1. Exploración de las distribuciones y de las diferencias entre clientes que permanecen y clientes que se dan de baja.
 2. Regresión lineal para estimar la cuota mensual. La raíz del error cuadrático medio (RMSE) fue de 1,04.
@@ -34,10 +36,26 @@ Los importes representan pérdidas evitadas bajo supuestos de aceptación, sin i
 
 ## Cómo consultar y reproducir el análisis
 
-Para leer el informe sin instalar R, descarga `docs/telco.html` y ábrelo en el navegador. Para regenerarlo, crea la carpeta `data` y guarda una copia local de `555173.csv` como `data/telco.csv`, conservando el orden de las filas y las cabeceras. Después abre la carpeta del proyecto en RStudio con R y Pandoc disponibles y ejecuta lo siguiente en la consola.
+Para leer el informe sin instalar R, descarga `docs/telco.html` y ábrelo en el navegador. Para regenerarlo, abre la carpeta raíz del proyecto en RStudio con R y Pandoc disponibles. Ejecuta este bloque en la consola. La descarga usa una versión fija de IBM Labs y solo se realiza si falta el archivo. También puedes [descargar el CSV manualmente](https://raw.githubusercontent.com/IBM-Labs/telco-customer-churn-on-icp4d/d5371f5d83a446ad5673cbcca3b814b926491f8a/data/Telco-Customer-Churn.csv) y guardarlo como `data/telco.csv`.
 
 ```r
 install.packages(c("rmarkdown", "knitr", "ggplot2", "dplyr", "GGally", "bookdown", "flextable"))
+
+dir.create("data", showWarnings = FALSE)
+archivo <- "data/telco.csv"
+if (!file.exists(archivo)) {
+  url <- "https://raw.githubusercontent.com/IBM-Labs/telco-customer-churn-on-icp4d/d5371f5d83a446ad5673cbcca3b814b926491f8a/data/Telco-Customer-Churn.csv"
+  download.file(url, archivo, mode = "wb")
+}
+
+# Comprobar el archivo sin modificarlo. Se admiten saltos de línea LF y CRLF.
+lineas <- readLines(archivo, warn = FALSE)
+temporal <- tempfile()
+writeBin(charToRaw(paste0(paste(lineas, collapse = "\n"), "\n")), temporal)
+coincide <- unname(tools::md5sum(temporal)) == "3b0bfab28a8101b4e4fdd08025a5c235"
+unlink(temporal)
+if (!isTRUE(coincide)) stop("Revisa data/telco.csv antes de continuar. No coincide con la versión de referencia.")
+
 rmarkdown::render("telco.Rmd", output_dir = "docs", encoding = "UTF-8")
 ```
 
