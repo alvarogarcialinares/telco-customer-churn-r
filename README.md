@@ -59,6 +59,22 @@ if (!isTRUE(coincide)) stop("Revisa data/telco.csv antes de continuar. No coinci
 rmarkdown::render("telco.Rmd", output_dir = "docs", encoding = "UTF-8")
 ```
 
-El HTML incluido procede de la entrega académica. En esta edición se ajustó la ruta de datos y se recalcularon las tasas de cada umbral a partir de sus matrices de confusión. La versión inicial repetía las tasas de un único umbral. Los 22 resultados económicos coinciden con la entrega original. El CSV de resultados es una exportación de referencia.
+## Entorno de reproducción verificado
+
+El [informe HTML](docs/telco.html) se generó desde `telco.Rmd` con **R 4.2.3** y **RStudio 2024.09.1+394** en macOS Catalina (Intel), tras descargar el CSV de IBM Labs y comprobar su contenido.
+
+| Paquete | Versión probada |
+|---|---|
+| rmarkdown | 2.29 |
+| knitr | 1.48 |
+| ggplot2 | 3.5.1 |
+| dplyr | 1.1.4 |
+| GGally | 2.2.1 |
+| bookdown | 0.42 |
+| flextable | 0.9.7 |
+
+La instalación estándar con `install.packages()` puede obtener versiones distintas. Si ya tienes estas versiones, puedes omitir la instalación.
+
+Se verificaron las matrices y las tasas de clasificación de los 11 umbrales frente al [CSV de referencia](results/umbrales.csv). El código corregido calcula las tasas en cada iteración. Los 22 resultados económicos coinciden con la entrega original.
 
 **Álvaro García Linares** · Máster en Big Data y Business Intelligence · Davante / MasterD
