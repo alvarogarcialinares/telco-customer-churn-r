@@ -1,0 +1,848 @@
+---
+title: '"Trabajo Final Módulo Ciencia de Datos"'
+author: "Álvaro García Linares"
+output:
+  html_document:
+    theme: cerulean
+    toc: true          
+    toc_depth: 3 
+    toc_float: 
+      collapsed: true
+      smooth_scroll: true
+editor_options: 
+  markdown: 
+    wrap: sentence
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+# Añadir los paquetes que necesito cargar aquí
+library(ggplot2)
+library(dplyr)
+library(GGally)
+library(bookdown)
+library(flextable)
+```
+
+# Ejercicio 1: Análisis Exploratorio
+
+## 1.1: Análisis y preparación de los datos
+
+En esta primera parte del trabajo final vamos a realizar un análisis exploratorio para preparar el data frame y poder trabajar con él
+
+```{r}
+# Cargamos los datos del archivo .csv en el dataframe "churn_data"
+churn_data <- read.csv("data/telco.csv", header = TRUE, sep = ",")
+
+# Eliminamos las filas con valores ausentes
+churn_data <- na.omit(churn_data) 
+```
+
+```{r, eval= FALSE}
+# Resúmen del dataframe
+summary(churn_data) 
+```
+
+```{r}
+# Clasificamos las variables
+tipos_variable <- sapply(churn_data, class)
+
+clasificacion <- ifelse(tipos_variable %in% c("character", "factor", "logical"), "Cualitativa", ifelse(tipos_variable %in% c("integer", "numeric"), "Cuantitativa", NA))
+
+# Convertimos en data frame la información para que quede mejor presentado
+data_clasificacion <- data.frame(Variable = names(tipos_variable), Tipo = tipos_variable, Clasificacion = clasificacion)
+data_clasificacion %>% flextable()
+```
+
+```{r}
+# Asignamos un valor numérico a cada valor para poder usar replace()
+churn_data$SeniorCitizen <- replace(churn_data$SeniorCitizen, churn_data$SeniorCitizen == 0, "No")
+churn_data$SeniorCitizen <- replace(churn_data$SeniorCitizen, churn_data$SeniorCitizen == 1, "Sí")
+```
+
+```{r, eval=FALSE}
+# Verificamos los cambios 
+str(churn_data)
+```
+
+```{r}
+# Factorizar todas las variables categóricas usando mutate_if
+churn_data <- churn_data %>% mutate_if(is.character, as.factor)
+
+```
+
+```{r}
+# Crear data frame clean_data excluyendo customerID
+clean_data <- churn_data %>% select(-customerID)
+```
+
+```{r, eval=FALSE}
+# Verificamos los cambios
+str(churn_data)
+```
+```{r}
+# Comprobamos si el nuevo dataframe está correcto y escondemos ciertas columnas para que se ajuste al ancho del documento
+
+# Vista de registros individuales omitida en la edición pública.
+
+```
+
+## 1.2: Diagramas e Histogramas
+### 1.2.1: Diagramas de frecuencias
+```{r, echo=FALSE, warning=FALSE}
+
+# Lista de variables cualitativas
+qualitative_vars <- c("gender", "SeniorCitizen", "Partner", "Dependents","PhoneService", "MultipleLines", "InternetService","OnlineSecurity", "OnlineBackup", "DeviceProtection","TechSupport", "StreamingTV", "StreamingMovies","Contract", "PaperlessBilling", "PaymentMethod","Churn")
+
+# Crear un gráfico de frecuencias para cada variable cualitativa
+for (var in qualitative_vars) {
+
+  # Contar las frecuencias
+  freq_data <- clean_data %>% group_by(!!sym(var)) %>% summarise(Frequency = n())
+
+  # Crear el diagrama de barras (esconder el mensaje warning)
+  p <- ggplot(freq_data, aes_string(x = var, y = 'Frequency')) + geom_bar(stat = 'identity', fill = 'steelblue') + labs(title = paste("Frecuencia de", var),
+         x = var, y = 'Frecuencia') + theme_minimal() + theme(axis.text.x = element_text(angle = 45, hjust = 1)) 
+  print(p)}
+```
+
+### 1.2.2: Histogramas
+```{r, echo=FALSE, warning=FALSE}
+
+# Lista de variables cuantitativas
+quantitative_vars <- c("tenure", "MonthlyCharges", "TotalCharges")
+
+# Crear un histograma para cada variable cuantitativa
+for (var in quantitative_vars) {
+
+  # Crear el histograma
+  p <- ggplot(clean_data, aes_string(x = var)) + geom_histogram(binwidth = 5, fill = 'steelblue', color = 'black', alpha = 0.7) +
+    labs(title = paste("Histograma de", var), x = var, y = 'Frecuencia') + theme_minimal()
+  
+  print(p)}
+
+```
+
+## 1.3: Diagramas e Histogramas en función del churn
+### 1.3.1: Diagramas de frecuencias en función del churn
+
+```{r, echo=FALSE, warning=FALSE}
+
+# Lista de variables cualitativas
+qualitative_vars <- c("gender", "SeniorCitizen", "Partner", "Dependents", "PhoneService", "MultipleLines", "InternetService", "OnlineSecurity", "OnlineBackup", "DeviceProtection", "TechSupport", "StreamingTV", "StreamingMovies", "Contract", "PaperlessBilling", "PaymentMethod", "Churn")
+
+# Crear un gráfico de frecuencias para cada variable cualitativa
+for (var in qualitative_vars) {
+
+  # Crear el diagrama de barras
+  p <- ggplot(clean_data, aes_string(x = var, fill = 'Churn')) + geom_bar(position = 'dodge') + labs(title = paste("Frecuencia de", var), x = var,
+         y = 'Frecuencia') + theme_minimal() + theme(axis.text.x = element_text(angle = 45, hjust = 1)) + 
+        scale_fill_manual(values = c("No" = "steelblue", "Yes" = "orange")) 
+  
+  print(p)}
+```
+
+### 1.3.2: Histogramas en función del churn
+```{r, echo=FALSE, warning=FALSE}
+# Lista de variables cuantitativas
+quantitative_vars <- c("tenure", "MonthlyCharges", "TotalCharges")
+
+# Crear un histograma para cada variable cuantitativa
+for (var in quantitative_vars) {
+
+  # Crear el histograma
+  p <- ggplot(clean_data, aes_string(x = var, fill = 'Churn')) + geom_histogram(binwidth = 5, position = 'identity', alpha = 0.7, color = 'black') +
+    labs(title = paste("Histograma de", var), x = var,
+         y = 'Frecuencia') + theme_minimal() + scale_fill_manual(values = c("No" = "steelblue", "Yes" = "orange")) 
+  
+  print(p)}
+```
+
+## 1.4: Boxplots
+
+```{r, echo=FALSE, warning=FALSE}
+
+# Crear boxplots para cada variable cualitativa
+for (var in qualitative_vars) {
+    # Generar el boxplot
+    p <- ggplot(clean_data, aes_string(x = var, y = "MonthlyCharges")) + geom_boxplot(fill = "lightblue", outlier.colour = "red") + labs(title = paste("Boxplot de     MonthlyCharges según", var), x = var, y = "Gastos Mensuales") + theme_minimal() + theme(axis.text.x = element_text(angle = 45, hjust = 1))  
+    
+    print(p)}
+
+```
+
+## 1.5: Gráfico de dispersión
+
+```{r, echo=FALSE, warning=FALSE}
+# Crear un gráfico de pares usando GGally
+ggpairs(clean_data[quantitative_vars], 
+        title = "Gráfico de Correlación Conjunto",
+        upper = list(continuous = wrap("cor", size = 5)),  # Mostrar correlaciones en la parte superior
+        lower = list(continuous = wrap("points", alpha = 0.5)),  # Puntos en la parte inferior
+        diag = list(continuous = wrap("densityDiag")))  # Densidad en la diagonal
+
+```
+
+# Ejercicio 2: Modelo de regresión
+
+## 2.1: Diseño del modelo de regresión
+
+```{r}
+# Crear el conjunto de entrenamiento con las primeras 5000 filas
+churn_train1 <- head(clean_data, 5000)
+
+# Crear el conjunto de pruebas con las filas restantes
+churn_test1 <- clean_data[-(1:5000), ]
+```
+```{r, include=FALSE}
+# Verificar los resultados
+#print(churn_train1)
+#print(churn_test1)
+```
+```{r}
+# Seleccionar las variables predictoras excluyendo TotalCharges y Churn
+predictors <- churn_train1 %>% select(-TotalCharges, -Churn)
+
+# Crear el modelo de regresión multilineal
+lmodel <- lm(MonthlyCharges ~ ., data = predictors)
+
+lmodel_f <- as_flextable(lmodel)
+
+# Ver resumen del modelo
+lmodel_f
+
+```
+
+## 2.2:¿Cuáles son las variables/coeficientes que a un nivel de significancia del 95% podemos concluir que son “no nulos”?
+
+Para determinar qué variables/coeficientes son "no nulos", debemos observar los valores p asociados con cada coeficiente. Un valor p menor que 0.05 indica que podemos rechazar la hipótesis nula (que el coeficiente es igual a cero) y concluir que el coeficiente es significativamente diferente de cero.
+
+```{r, include=FALSE}
+# Crear un data frame con los coeficientes y sus valores p
+coeficientes <- data.frame(
+  Variable = c("(Intercept)", "genderMale", "SeniorCitizenSí", "PartnerYes", 
+               "DependentsYes", "tenure", "PhoneServiceYes", 
+               "MultipleLinesNo phone service", "MultipleLinesYes", 
+               "InternetServiceFiber optic", "InternetServiceNo", 
+               "OnlineSecurityNo internet service", "OnlineSecurityYes", 
+               "OnlineBackupNo internet service", "OnlineBackupYes", 
+               "DeviceProtectionNo internet service", "DeviceProtectionYes", 
+               "TechSupportNo internet service", "TechSupportYes", 
+               "StreamingTVNo internet service", "StreamingTVYes",
+               "StreamingMoviesNo internet service", "StreamingMoviesYes",
+               "ContractOne year", "ContractTwo year",
+               "PaperlessBillingYes", 
+               "PaymentMethodCredit card (automatic)", 
+               "PaymentMethodElectronic check",
+               "PaymentMethodMailed check"),
+  p_value = c("< 2e-16", 0.796, 0.978, 0.628, 0.353, 0.639, "< 2e-16",
+              NA, "< 2e-16", "< 2e-16", "< 2e-16",
+              NA, "< 2e-16", NA, "< 2e-16",
+              NA, "< 2e-16", NA, "< 2e-16",
+              NA, "< 2e-16",
+              NA, "< 2e-16",
+              0.868, 0.998,
+              0.962,
+              0.138,
+              0.690,
+              0.806),
+
+  Significativo = c("Sí", "No", "No", "No", 
+                    "No", "No", "Sí",
+                    NA, "Sí","Sí","Sí",
+                    NA,"Sí",
+                    NA,"Sí",
+                    NA,"Sí",
+                    NA,"Sí",
+                    NA,"Sí",
+                    NA,"Sí",
+                    'No', 'No',
+                    'No', 'No', 'No', 'No')
+)
+```
+```{r, echo=FALSE}
+# Imprimir el data frame
+coeficientes %>% flextable()
+```
+
+## 2.3: A partir del valor de los coeficientes, ¿cuál sería la estimación de los diferentes servicios: teléfono, DSL, Fibra, seguridad, TV, ... ?
+
+Para estimar el efecto de los diferentes servicios sobre los cargos mensuales, podemos utilizar los coeficientes del modelo de regresión. Cada coeficiente representa el cambio esperado asociado con un cambio unitario en la variable correspondiente, manteniendo constantes las demás variables.
+
+  Estimación de los diferentes servicios:
+
+    - Teléfono (PhoneServiceYes):
+        Coeficiente: 20.07
+        Esto significa que tener servicio telefónico aumenta los cargos mensuales en aproximadamente 20.07 unidades.
+        
+    - Internet (DSL y Fibra):
+        InternetServiceFiber optic: Coeficiente: 24.98
+        Tener servicio de fibra óptica aumenta los cargos mensuales en aproximadamente 24.98 unidades.
+        
+    - InternetServiceNo: Coeficiente: -25.05
+        No tener servicio de internet (suponiendo que esto se refiere a no tener ningún tipo de internet) disminuye los cargos mensuales en aproximadamente 25.05             unidades.
+
+    - Seguridad (OnlineSecurityYes):
+        Coeficiente: 4.99
+        Tener seguridad en línea aumenta los cargos mensuales en aproximadamente 4.99 unidades.
+
+    - TV (StreamingTVYes):
+        Coeficiente: 9.94
+        Tener servicio de streaming de TV aumenta los cargos mensuales en aproximadamente 9.94 unidades.
+
+    - Películas (StreamingMoviesYes):
+        Coeficiente: 9.99
+        Tener servicio de streaming aumenta los cargos mensuales en aproximadamente 9.99 unidades.
+
+    - Líneas Múltiples (MultipleLinesYes):
+       Coeficiente: 5.00
+       Tener líneas múltiples aumenta los cargos mensuales en aproximadamente 5.00 unidades.
+
+    - Seguridad en Línea (OnlineBackupYes):
+       Coeficiente: 5.01
+       Tener respaldo en línea aumenta los cargos mensuales en aproximadamente 5.01 unidades.
+
+    - Protección del Dispositivo (DeviceProtectionYes):
+       Coeficiente: 5.02
+       Tener protección del dispositivo aumenta los cargos mensuales en aproximadamente 5.02 unidades.
+
+    - Soporte Técnico (TechSupportYes):
+       Coeficiente: 5.03
+       Tener soporte técnico aumenta los cargos mensuales en aproximadamente 5.03 unidades.
+
+
+## 2.4: Predicción sobre "churn_test1" y cáclulo del RMSE
+
+Por último, deberás realizar una predicción sobre el conjunto "churn_test1" y calcular el error promedio de las predicciones, utilizando cómo métrica el RMSE (root mean square error)
+
+```{r, warning=FALSE}
+# Realizar predicciones sobre el conjunto de prueba
+predictions <- predict(lmodel, newdata = churn_test1)
+```
+```{r}
+# Extraer los valores reales
+actual_values <- churn_test1$MonthlyCharges  
+
+# Calcular el RMSE
+rmse <- sqrt(mean((predictions - actual_values)^2))
+
+# Mostrar el RMSE
+print(paste("El RMSE es:", rmse))
+
+```
+
+# Ejercicio 3: Modelo de Clasificación
+
+## 3.1: Preparación de los datos
+
+```{r}
+# Crear clean_data2 excluyendo totalcharges
+clean_data2 <- clean_data %>% select(-TotalCharges)
+
+# Comprobar que se ha eliminado la columna
+# Vista de registros individuales omitida en la edición pública.
+
+# Crear el conjunto de entrenamiento con las primeras 5000 filas
+churn_train2 <- head(clean_data2, 5000)
+
+# Crear el conjunto de pruebas con las filas restantes
+churn_test2 <- clean_data2[-(1:5000), ]
+```
+
+## 3.2: Modelo de clasificación 1
+
+```{r}
+# Crear el modelo de regresión logística
+gmodel1 <- glm(Churn ~ ., data = churn_train2, family = binomial)
+
+gmodel1_F <- as_flextable(gmodel1)
+
+# Resumen del modelo
+gmodel1_F
+```
+```{r, warning=FALSE}
+# Realiza las predicciones utilizando el modelo gmodel1
+probabilidades <- predict(gmodel1, newdata = churn_test2, type = "response")
+```
+```{r}
+# Creamos una variable nueva con los datos de churn_test2 para que no se modifiquen los datos del df original
+churn_test2_pred <- churn_test2
+
+# Asigna "Yes" o "No" a churn_pred basado en la probabilidad
+churn_test2_pred$churn_pred <- ifelse(probabilidades > 0.5, "Yes", "No")
+
+# Muestra las primeras filas del conjunto de datos con las predicciones
+# Vista de registros individuales omitida en la edición pública.
+
+# Crear la matriz de confusión
+matriz_confusion <- table(Real = churn_test2$Churn, Predicción = churn_test2_pred$churn_pred)
+
+matriz_confusion_f <- as_flextable(matriz_confusion)
+
+# Mostrar la matriz de confusión
+matriz_confusion_f
+
+# Calcular métricas adicionales (opcional)
+TP <- matriz_confusion["Yes", "Yes"]  # Verdaderos Positivos
+TN <- matriz_confusion["No", "No"]    # Verdaderos Negativos
+FP <- matriz_confusion["No", "Yes"]    # Falsos Positivos
+FN <- matriz_confusion["Yes", "No"]    # Falsos Negativos
+```
+
+### 3.2.1: Precisión global
+
+```{r}
+# Calcular precisión global (accuracy)
+precision_global <- (TP + TN) / (TP + TN + FP + FN)
+```
+
+### 3.2.2: Ratio de falsos positivos (FPR)
+
+```{r}
+# Calcular el ratio de falsos positivos (FPR)
+fpr <- FP / (FP + TN)
+```
+
+### 3.2.3: Ratio de falsos negativos (FNR)
+
+```{r}
+# Calcular el ratio de falsos negativos (FNR)
+fnr <- FN / (FN + TP)
+```
+
+### 3.2.4: Ratio verdaderos positivos (TPR)
+
+```{r}
+# Calcular el ratio de verdaderos positivos (TPR)
+tpr <- TP / (TP + FN)
+```
+
+### 3.2.5: Resultados
+
+```{r, echo=FALSE}
+# Mostrar resultados
+
+cat("Precisión Global (Accuracy):", precision_global, "\n")
+cat("Ratio de Falsos Positivos (FPR):", fpr, "\n")
+cat("Ratio de Falsos Negativos (FNR):", fnr, "\n")
+cat("Ratio de Verdaderos Positivos (TPR):", tpr, "\n")
+
+```
+## 3.3: Modelo de clasificación 2
+
+```{r}
+# Crear el modelo de clasificación (regresión logística en este caso)
+gmodel2 <- glm(Churn ~ Contract + tenure + InternetService,data = churn_train2,family = binomial)
+
+gmodel2_f <- as_flextable(gmodel2)
+
+# Resumen del modelo
+gmodel2_f
+
+# Realiza las predicciones utilizando el modelo gmodel2
+probabilidades <- predict(gmodel2, newdata = churn_test2, type = "response")
+
+# Creamos una variable nueva con los datos de churn_test2 para que no se modifiquen los datos del df original
+churn_test2_pred2 <- churn_test2
+
+# Asigna "Yes" o "No" a churn_pred basado en la probabilidad
+churn_test2_pred2$churn_pred <- ifelse(probabilidades > 0.5, "Yes", "No")
+
+# Muestra las primeras filas del conjunto de datos con las predicciones
+# Vista de registros individuales omitida en la edición pública.
+
+# Crear la matriz de confusión
+matriz_confusion <- table(Real = churn_test2$Churn, Predicción = churn_test2_pred2$churn_pred)
+
+matriz_confusion_f <- as_flextable(matriz_confusion)
+
+# Mostrar la matriz de confusión
+matriz_confusion_f
+
+# Calcular métricas adicionales (opcional)
+TP <- matriz_confusion["Yes", "Yes"]  # Verdaderos Positivos
+TN <- matriz_confusion["No", "No"]    # Verdaderos Negativos
+FP <- matriz_confusion["No", "Yes"]    # Falsos Positivos
+FN <- matriz_confusion["Yes", "No"]    # Falsos Negativos
+```
+
+### 3.3.1: Precisión global
+
+```{r}
+# Calcular precisión global (accuracy)
+precision_global <- (TP + TN) / (TP + TN + FP + FN)
+```
+
+### 3.3.2: Ratio de falsos positivos (FPR)
+
+```{r}
+# Calcular el ratio de falsos positivos (FPR)
+fpr <- FP / (FP + TN)
+```
+
+### 3.3.3: Ratio de falsos negativos (FNR)
+
+```{r}
+# Calcular el ratio de falsos negativos (FNR)
+fnr <- FN / (FN + TP)
+```
+
+### 3.3.4: Ratio verdaderos positivos (TPR)
+
+```{r}
+# Calcular el ratio de verdaderos positivos (TPR)
+tpr <- TP / (TP + FN)
+```
+
+### 3.3.5: Resultados
+
+```{r, echo=FALSE}
+# Mostrar resultados
+cat("Precisión Global (Accuracy):", precision_global, "\n")
+cat("Ratio de Falsos Positivos (FPR):", fpr, "\n")
+cat("Ratio de Falsos Negativos (FNR):", fnr, "\n")
+cat("Ratio de Verdaderos Positivos (TPR):", tpr, "\n")
+
+```
+
+# Ejercicio 4: Simulación de campaña
+
+## 4.1: Preparación de los datos
+
+```{r}
+# Creamos el modelo gmodel3
+gmodel3 <- glm(Churn ~ ., data = churn_train2, family = binomial)
+```
+```{r,warning=FALSE}
+# Realiza las predicciones utilizando el modelo gmodel3
+probabilidades <- predict(gmodel3, newdata = churn_test2, type = "response")
+
+# Creamos una variable nueva con los datos de "churn_test2" para que no se modifiquen los datos del df original
+churn_test2_pred3 <- churn_test2
+
+# Asigna "Yes" o "No" a "churn_pred" basado en la probabilidad
+churn_test2_pred3$churn_pred <- ifelse(probabilidades > 0.5, "Yes", "No")
+
+# Muestra las primeras filas del conjunto de datos con las predicciones
+# Vista de registros individuales omitida en la edición pública.
+
+# Crear la matriz de confusión
+matriz_confusion <- table(Real = churn_test2$Churn, Predicción = churn_test2_pred3$churn_pred)
+
+matriz_confusion_f <- as_flextable(matriz_confusion)
+
+# Mostrar la matriz de confusión
+matriz_confusion_f
+
+# Calcular métricas adicionales (opcional)
+TP <- matriz_confusion["Yes", "Yes"]  # Verdaderos Positivos
+TN <- matriz_confusion["No", "No"]    # Verdaderos Negativos
+FP <- matriz_confusion["No", "Yes"]    # Falsos Positivos
+FN <- matriz_confusion["Yes", "No"]    # Falsos Negativos
+
+# Calcular precisión global (accuracy)
+precision_global <- (TP + TN) / (TP + TN + FP + FN)
+
+# Calcular el ratio de falsos positivos (FPR)
+fpr <- FP / (FP + TN)
+
+# Calcular el ratio de falsos negativos (FNR)
+fnr <- FN / (FN + TP)
+
+# Calcular el ratio de verdaderos positivos (TPR)
+tpr <- TP / (TP + FN)
+```
+```{r, echo=FALSE}
+# Mostrar resultados
+cat("Precisión Global (Accuracy):", precision_global, "\n")
+cat("Ratio de Falsos Positivos (FPR):", fpr, "\n")
+cat("Ratio de Falsos Negativos (FNR):", fnr, "\n")
+cat("Ratio de Verdaderos Positivos (TPR):", tpr, "\n")
+```
+```{r}
+# Definir los umbrales
+umbral <- seq(0, 1, by = 0.1)
+
+# Inicializar una lista para almacenar resultados
+resultados <- list()
+
+# Iterar sobre cada umbral
+for (u in umbral) {
+  # Clasificar según el umbral
+  churn_test2_pred3$churn_pred <- ifelse(probabilidades > u, "Yes", "No")
+
+  # Crear la matriz de confusión
+  matriz_confusion <- table(Real = churn_test2$Churn, Predicción = churn_test2_pred3$churn_pred)
+
+  # Asegurarse de que las clases están presentes en la matriz de confusión
+  
+  TP <- ifelse("Yes" %in% rownames(matriz_confusion) & "Yes" %in% colnames(matriz_confusion), 
+               matriz_confusion["Yes", "Yes"], 0)  # Verdaderos Positivos
+  TN <- ifelse("No" %in% rownames(matriz_confusion) & "No" %in% colnames(matriz_confusion), 
+               matriz_confusion["No", "No"], 0)    # Verdaderos Negativos
+  FP <- ifelse("No" %in% rownames(matriz_confusion) & "Yes" %in% colnames(matriz_confusion), 
+               matriz_confusion["No", "Yes"], 0)    # Falsos Positivos
+  FN <- ifelse("Yes" %in% rownames(matriz_confusion) & "No" %in% colnames(matriz_confusion), 
+               matriz_confusion["Yes", "No"], 0)    # Falsos Negativos
+
+  # Calcular precisión global (accuracy)
+  precision_global <- (TP + TN) / (TP + TN + FP + FN)
+
+  # Calcular ratio de falsos positivos (FPR)
+  fpr <- ifelse((FP + TN) > 0, FP / (FP + TN), NA)
+
+  # Calcular ratio de falsos negativos (FNR)
+  fnr <- ifelse((FN + TP) > 0, FN / (FN + TP), NA)
+
+  # Calcular ratio de verdaderos positivos (TPR)
+  tpr <- ifelse((TP + FN) > 0, TP / (TP + FN), NA)
+
+  # Almacenar resultados en la lista
+  resultados[[as.character(u)]] <- list(
+    Umbral = u,
+    Matriz_Confusion = matriz_confusion,
+    Precision_Global = precision_global,
+    FPR = fpr,
+    FNR = fnr,
+    TPR = tpr
+  )
+}
+```
+```{r, echo=FALSE}
+# Mostrar resultados para cada umbral
+for (u in names(resultados)) {
+  cat("Umbral:", resultados[[u]]$Umbral, "\n")
+  cat("Matriz de Confusión:\n")
+  print(resultados[[u]]$Matriz_Confusion)
+
+  cat("Precisión Global:", resultados[[u]]$Precision_Global, "\n")
+
+  cat("Ratio de Falsos Positivos (FPR):", resultados[[u]]$FPR, "\n")
+
+  cat("Ratio de Falsos Negativos (FNR):", resultados[[u]]$FNR, "\n")
+
+  cat("Ratio de Verdaderos Positivos (TPR):", resultados[[u]]$TPR, "\n\n")
+}
+```
+
+## 4.2: Escenario 1
+
+### 4.2.1: Parámetros escenario 1
+
+-   I \<- 200 \# Coste del teléfono
+
+-   AR \<- 0.4 \# Probabilidad de aceptación
+
+-   R \<- 500 \# Costo de retención
+
+```{r}
+I <- 200  # Coste del teléfono
+AR <- 0.4 # Probabilidad de aceptación
+R <- 500  # Costo de retención
+
+# Inicializar una lista para almacenar resultados del beneficio
+beneficios <- list()
+
+# Calcular el beneficio para cada umbral
+for (u in names(resultados)) {
+  # Imprimir la matriz de confusión para depuración
+  cat("Matriz de Confusión para umbral", u, ":\n")
+  print(resultados[[u]]$Matriz_Confusion)
+
+  # Verificar si las etiquetas existen antes de acceder a ellas
+  TP <- ifelse("Yes" %in% rownames(resultados[[u]]$Matriz_Confusion) && 
+               "Yes" %in% colnames(resultados[[u]]$Matriz_Confusion),
+               resultados[[u]]$Matriz_Confusion["Yes", "Yes"], 0)
+
+  FP <- ifelse("No" %in% rownames(resultados[[u]]$Matriz_Confusion) && 
+               "Yes" %in% colnames(resultados[[u]]$Matriz_Confusion),
+               resultados[[u]]$Matriz_Confusion["No", "Yes"], 0)
+
+  FN <- ifelse("Yes" %in% rownames(resultados[[u]]$Matriz_Confusion) && 
+               "No" %in% colnames(resultados[[u]]$Matriz_Confusion),
+               resultados[[u]]$Matriz_Confusion["Yes", "No"], 0)
+
+  # Resultado con campaña
+  resultado_con_campana <- -FP * AR * I - TP * AR * I - TP * (1 - AR) * R - FN * R
+
+  # Resultado sin campaña
+  resultado_sin_campana <- -(FN + TP) * R
+
+  # Calcular el beneficio
+  beneficio <- resultado_con_campana - resultado_sin_campana
+
+  # Almacenar el beneficio en la lista
+  beneficios[[as.character(resultados[[u]]$Umbral)]] <- list(
+    Umbral = resultados[[u]]$Umbral,
+    Beneficio = beneficio,
+    Resultado_Con_Campana = resultado_con_campana,
+    Resultado_Sin_Campana = resultado_sin_campana
+  )
+}
+```
+```{r}
+# Determinar el umbral óptimo y su beneficio
+```
+```{r, echo=FALSE}
+umbral_optimo <- NULL
+max_beneficio <- -Inf
+
+for (b in beneficios) {
+  cat("Umbral:", b$Umbral, "\n")
+  cat("Beneficio:", b$Beneficio, "\n")
+
+  if (b$Beneficio > max_beneficio) {
+    max_beneficio <- b$Beneficio
+    umbral_optimo <- b$Umbral
+  }
+
+  cat("Resultado con Campaña:", b$Resultado_Con_Campana, "\n")
+  cat("Resultado sin Campaña:", b$Resultado_Sin_Campana, "\n\n")
+}
+```
+
+### 4.2.2: Umbral de probabilidad escenario 1
+
+```{r,echo=FALSE}
+cat("El umbral óptimo para la selección de clientes es:", umbral_optimo, "\n")
+```
+
+### 4.2.3: Beneficios generados escenario 1
+
+```{r, echo=FALSE}
+cat("El beneficio generado sería:", max_beneficio, "\n")
+```
+
+## 4.3: Escenario 2
+
+### 4.3.1: Parámetros escenario 2
+
+-   I \<- 400 \# Coste del teléfono
+
+-   AR \<- 0.8 \# Probabilidad de aceptación
+
+-   R \<- 500 \# Costo de retención
+
+```{r}
+I <- 400  # Coste del teléfono
+AR <- 0.8 # Probabilidad de aceptación
+R <- 500  # Costo de retención
+# Inicializar una lista para almacenar resultados del beneficio
+beneficios <- list()
+
+# Calcular el beneficio para cada umbral
+for (u in names(resultados)) {
+  # Imprimir la matriz de confusión para depuración
+  cat("Matriz de Confusión para umbral", u, ":\n")
+  print(resultados[[u]]$Matriz_Confusion)
+
+  # Verificar si las etiquetas existen antes de acceder a ellas
+  TP <- ifelse("Yes" %in% rownames(resultados[[u]]$Matriz_Confusion) && 
+               "Yes" %in% colnames(resultados[[u]]$Matriz_Confusion),
+               resultados[[u]]$Matriz_Confusion["Yes", "Yes"], 0)
+
+  FP <- ifelse("No" %in% rownames(resultados[[u]]$Matriz_Confusion) && 
+               "Yes" %in% colnames(resultados[[u]]$Matriz_Confusion),
+               resultados[[u]]$Matriz_Confusion["No", "Yes"], 0)
+
+  FN <- ifelse("Yes" %in% rownames(resultados[[u]]$Matriz_Confusion) && 
+               "No" %in% colnames(resultados[[u]]$Matriz_Confusion),
+               resultados[[u]]$Matriz_Confusion["Yes", "No"], 0)
+
+  # Resultado con campaña
+  resultado_con_campana <- -FP * AR * I - TP * AR * I - TP * (1 - AR) * R - FN * R
+
+  # Resultado sin campaña
+  resultado_sin_campana <- -(FN + TP) * R
+
+  # Calcular el beneficio
+  beneficio <- resultado_con_campana - resultado_sin_campana
+
+  # Almacenar el beneficio en la lista
+  beneficios[[as.character(resultados[[u]]$Umbral)]] <- list(
+    Umbral = resultados[[u]]$Umbral,
+    Beneficio = beneficio,
+    Resultado_Con_Campana = resultado_con_campana,
+    Resultado_Sin_Campana = resultado_sin_campana
+  )
+}
+```
+```{r}
+# Determinar el umbral óptimo y su beneficio
+```
+```{r, echo=FALSE}
+umbral_optimo <- NULL
+max_beneficio <- -Inf
+
+for (b in beneficios) {
+  cat("Umbral:", b$Umbral, "\n")
+  cat("Beneficio:", b$Beneficio, "\n")
+
+  if (b$Beneficio > max_beneficio) {
+    max_beneficio <- b$Beneficio
+    umbral_optimo <- b$Umbral
+  }
+
+  cat("Resultado con Campaña:", b$Resultado_Con_Campana, "\n")
+  cat("Resultado sin Campaña:", b$Resultado_Sin_Campana, "\n\n")
+}
+```
+
+### 4.3.2: Umbral de probabilidad escenario 2
+
+```{r, echo=FALSE}
+cat("El umbral óptimo para la selección de clientes es:", umbral_optimo, "\n")
+```
+
+### 4.3.3: Beneficios generados escenario 2
+
+```{r, echo=FALSE}
+cat("El beneficio generado sería:", max_beneficio, "\n")
+
+```
+
+## 4.4: Conclusiones
+
+1.  Beneficio Máximo
+
+      - Escenario 1: Beneficio máximo: 23,680 Este valor indica que, al optimizar el umbral de selección de clientes (0.5), la campaña puede generar un beneficio             positivo en comparación con no realizar la campaña.Esto sugiere que hay un retorno sobre la inversión (ROI) favorable.
+      
+      - Escenario 2: Beneficio máximo: 960 Aunque este valor es positivo, es significativamente menor que el del Escenario 1.Esto implica que, a pesar de tener una           mayor probabilidad de aceptación (AR = 0.8), el costo del teléfono (I = 400) reduce drásticamente el beneficio neto.
+
+2.  Resultados con y sin Campaña
+
+     - Escenario 1: 
+     
+         - Resultado con campaña (umbral óptimo 0.5): -252,320 Este resultado indica que, aunque se incurre en costos, la campaña logra mitigar las pérdidas        en            comparación con no hacer nada.
+          
+         - Resultado sin campaña: -276,000 Sin la campaña, las pérdidas son mayores.La diferencia entre ambos resultados muestra que la campaña tiene un impacto                 positivo al reducir las pérdidas en aproximadamente 23,680.
+          
+     - Escenario 2: 
+     
+        - Resultado con campaña (umbral óptimo 0.8): -275,040 Aquí también se observa una reducción de pérdidas, pero es mínima y no compensa los altos                         costos asociados a la campaña.
+        
+        - Resultado sin campaña: -276,000 La diferencia entre el resultado con y sin campaña es solo de aproximadamente 960, lo que sugiere que la efectividad de la            campaña es muy limitada en este escenario.
+
+3.  Umbral Óptimo
+
+      - En el Escenario 1, el umbral óptimo  es más bajo (0.5) en comparación con el Escenario 2 (0.8).Esto significa que: En el Escenario 1, se pueden seleccionar           clientes con una probabilidad de aceptación más baja y aún así obtener beneficios significativos.
+      
+      - En el Escenario 2, se requiere una mayor certeza de aceptación para justificar los costos elevados del teléfono.
+
+4.  Costos Relacionados
+
+      - En el Escenario 1, el costo del teléfono es relativamente bajo (200), lo que permite un mejor margen para obtener beneficios incluso si la tasa de aceptación         es moderada.
+      
+      - En el Escenario 2, el costo del teléfono es alto (400), lo cual incrementa significativamente los costos totales asociados a cada cliente seleccionado.
+        Esto hace que sea más difícil recuperar esos costos a través de los beneficios generados por las ventas.
+
+5.  Conclusión General
+
+      - El análisis revela que:
+
+          El Escenario 1 ofrece un mejor balance entre costo y beneficio debido a su menor costo inicial y una tasa de aceptación razonable.
+          A pesar de tener una mayor probabilidad de aceptación en el Escenario 2, los altos costos hacen que sea menos viable económicamente.
+          La estrategia del Escenario 1 no solo minimiza las pérdidas sino que también maximiza los beneficios potenciales al permitir una selección más amplia de              clientes.
+
+------------------------------------------------------------------------
